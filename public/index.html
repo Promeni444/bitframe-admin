@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BitFrame Admin</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: Arial, sans-serif; background: #1a1a2e; color: #fff; }
+        .header { background: #16213e; padding: 20px; text-align: center; border-bottom: 2px solid #0f3460; }
+        .header h1 { color: #e94560; font-size: 24px; }
+        .tabs { display: flex; background: #16213e; border-bottom: 2px solid #0f3460; }
+        .tab { padding: 15px 30px; cursor: pointer; color: #aaa; border-bottom: 3px solid transparent; }
+        .tab.active { color: #e94560; border-bottom: 3px solid #e94560; }
+        .content { padding: 20px; max-width: 1200px; margin: 0 auto; }
+        .section { display: none; }
+        .section.active { display: block; }
+        .card { background: #16213e; border-radius: 10px; padding: 20px; margin-bottom: 20px; }
+        .card h2 { color: #e94560; margin-bottom: 15px; }
+        input, textarea { width: 100%; padding: 10px; background: #0f3460; border: 1px solid #e94560; border-radius: 5px; color: #fff; margin-bottom: 10px; font-size: 14px; }
+        textarea { height: 100px; resize: vertical; }
+        button { padding: 10px 20px; background: #e94560; border: none; border-radius: 5px; color: #fff; cursor: pointer; font-size: 14px; }
+        button:hover { background: #c73652; }
+        .question-item { background: #0f3460; border-radius: 8px; padding: 15px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: flex-start; }
+        .question-text { flex: 1; }
+        .question-text strong { color: #e94560; }
+        .question-text p { color: #aaa; margin-top: 5px; font-size: 13px; }
+        .delete-btn { background: #c0392b; padding: 5px 10px; font-size: 12px; margin-left: 10px; }
+        .chat-item { background: #0f3460; border-radius: 8px; padding: 15px; margin-bottom: 10px; }
+        .chat-item .sender { color: #e94560; font-weight: bold; }
+        .chat-item .time { color: #666; font-size: 12px; float: right; }
+        .chat-item .message { margin: 8px 0; color: #fff; }
+        .chat-item .answer { color: #aaa; font-size: 13px; border-top: 1px solid #1a1a2e; padding-top: 8px; margin-top: 8px; }
+        .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; margin-left: 5px; }
+        .badge-db { background: #27ae60; }
+        .badge-ai { background: #2980b9; }
+        .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; margin-bottom: 20px; }
+        .stat-card { background: #16213e; border-radius: 10px; padding: 20px; text-align: center; border: 1px solid #0f3460; }
+        .stat-card .number { font-size: 36px; color: #e94560; font-weight: bold; }
+        .stat-card .label { color: #aaa; font-size: 14px; margin-top: 5px; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🤖 BitFrame Admin Panel</h1>
+    </div>
+    
+    <div class="tabs">
+        <div class="tab active" onclick="showTab('dashboard')">📊 Дашборд</div>
+        <div class="tab" onclick="showTab('knowledge')">📚 База знаний</div>
+        <div class="tab" onclick="showTab('chats')">💬 Чаты</div>
+    </div>
+
+    <div class="content">
+        <!-- ДАШБОРД -->
+        <div id="dashboard" class="section active">
+            <div class="stats">
+                <div class="stat-card">
+                    <div class="number" id="total-questions">0</div>
+                    <div class="label">Вопросов в базе</div>
+                </div>
+                <div class="stat-card">
+                    <div class="number" id="total-chats">0</div>
+                    <div class="label">Всего сообщений</div>
+                </div>
+                <div class="stat-card">
+                    <div class="number" id="from-db">0</div>
+                    <div class="label">Ответов из базы</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- БАЗА ЗНАНИЙ -->
+        <div id="knowledge" class="section">
+            <div class="card">
+                <h2>➕ Добавить вопрос</h2>
+                <input type="text" id="new-question" placeholder="Вопрос (например: что такое HTML?)">
+                <textarea id="new-answer" placeholder="Ответ..."></textarea>
+                <button onclick="addQuestion()">Добавить</button>
+            </div>
+            <div class="card">
+                <h2>📚 Все вопросы</h2>
+                <div id="questions-list"></div>
+            </div>
+        </div>
+
+        <!-- ЧАТЫ -->
+        <div id="chats" class="section">
+            <div class="card">
+                <h2>💬 История чатов</h2>
+                <button onclick="loadChats()" style="margin-bottom:15px">🔄 Обновить</button>
+                <div id="chats-list"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API = '';
+
+        function showTab(tab) {
+            document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.getElementById(tab).classList.add('active');
+            event.target.classList.add('active');
+            if (tab === 'knowledge') loadQuestions();
+            if (tab === 'chats') loadChats();
+            if (tab === 'dashboard') loadStats();
+        }
+
+        async function loadStats() {
+            const questions = await fetch('/api/questions').then(r => r.json());
+            const chats = await fetch('/api/chats').then(r => r.json());
+            document.getElementById('total-questions').textContent = questions.length;
+            document.getElementById('total-chats').textContent = chats.length;
+            document.getElementById('from-db').textContent = chats.filter(c => c.fromDB).length;
+        }
+
+        async function loadQuestions() {
+            const questions = await fetch('/api/questions').then(r => r.json());
+            const list = document.getElementById('questions-list');
+            list.innerHTML = questions.length === 0 ? '<p style="color:#aaa">Нет вопросов</p>' : '';
+            questions.forEach(q => {
+                list.innerHTML += `
+                    <div class="question-item">
+                        <div class="question-text">
+                            <strong>❓ ${q.question}</strong>
+                            <p>💬 ${q.answer}</p>
+                        </div>
+                        <button class="delete-btn" onclick="deleteQuestion(${q.id})">🗑️</button>
+                    </div>`;
+            });
+        }
+
+        async function addQuestion() {
+            const question = document.getElementById('new-question').value.trim();
+            const answer = document.getElementById('new-answer').value.trim();
+            if (!question || !answer) return alert('Заполни оба поля!');
+            await fetch('/api/questions', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ question, answer })
+            });
+            document.getElementById('new-question').value = '';
+            document.getElementById('new-answer').value = '';
+            loadQuestions();
+        }
+
+        async function deleteQuestion(id) {
+            await fetch('/api/questions/' + id, { method: 'DELETE' });
+            loadQuestions();
+        }
+
+        async function loadChats() {
+            const chats = await fetch('/api/chats').then(r => r.json());
+            const list = document.getElementById('chats-list');
+            list.innerHTML = chats.length === 0 ? '<p style="color:#aaa">Нет сообщений</p>' : '';
+            chats.reverse().forEach(c => {
+                list.innerHTML += `
+                    <div class="chat-item">
+                        <span class="sender">📱 ${c.sender}</span>
+                        <span class="time">${c.time}</span>
+                        <div class="message">💬 ${c.message}</div>
+                        <div class="answer">
+                            🤖 ${c.answer}
+                            <span class="badge ${c.fromDB ? 'badge-db' : 'badge-ai'}">${c.fromDB ? '📚 База' : '🤖 Groq'}</span>
+                        </div>
+                    </div>`;
+            });
+        }
+
+        loadStats();
+    </script>
+</body>
+</html>
